@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kisah Kita</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    h1, h2 { font-family: 'Playfair Display', serif; }
+  </style>
+</head>
+<body class="bg-rose-50 text-gray-800">
+
+  <!-- Navbar -->
+  <header class="fixed w-full bg-white/70 backdrop-blur shadow-sm z-50">
+    <nav class="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
+      <span class="font-semibold text-lg">❤️ Kisah Kita</span>
+      <ul class="flex gap-6 text-sm">
+        <li><a href="#about" class="hover:text-rose-500">Tentang</a></li>
+        <li><a href="#gallery" class="hover:text-rose-500">Galeri</a></li>
+        <li><a href="#favorites" class="hover:text-rose-500">Favorit</a></li>
+        <li><a href="#bucket" class="hover:text-rose-500">Bucket List</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="min-h-screen flex items-center justify-center text-center px-6">
+    <div class="max-w-2xl">
+      <h1 class="text-4xl md:text-5xl font-semibold mb-6">Untuk Kamu, yang Selalu Aku Pilih</h1>
+      <p class="text-lg leading-relaxed text-gray-700">
+        Website ini dibuat sebagai tempat kecil untuk menyimpan cerita kita.
+        Tentang tawa sederhana, hari-hari biasa yang terasa istimewa,
+        dan rasa sayang yang tumbuh setiap waktu bersamamu.
+      </p>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="about" class="max-w-5xl mx-auto px-6 py-20">
+    <h2 class="text-3xl font-semibold mb-6">Tentang Kita</h2>
+    <p class="text-gray-700 leading-relaxed">
+      Kita bertemu, berjalan bersama, dan belajar saling memahami.
+      Tidak selalu sempurna, tapi selalu berusaha.
+      Website ini adalah pengingat bahwa setiap langkah kecil bersama
+      punya arti besar bagi kita.
+    </p>
+  </section>
+
+    <!-- Gallery -->
+  <section id="gallery" class="bg-white py-20">
+    <div class="max-w-6xl mx-auto px-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-3xl font-semibold">Galeri Kenangan</h2>
+        <label class="cursor-pointer bg-rose-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-rose-600">
+          + Unggah Foto
+          <input type="file" accept="image/*" multiple class="hidden" id="uploadInput" />
+        </label>
+      </div>
+
+      <p class="text-sm text-gray-500 mb-6">Foto disimpan di browser (seperti galeri pribadi). Bisa ditambah & dihapus kapan saja.</p>
+
+      <div id="galleryGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6"></div>
+    </div>
+  </section>
+
+        <!-- Galeri Online Sederhana (Upload/Hapus, Maks 5 Foto) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getStorage, ref, uploadBytes, listAll, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+    // === GANTI DENGAN KONFIG FIREBASE KAMU ===
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_AUTH_DOMAIN",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_STORAGE_BUCKET",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const storage = getStorage(app);
+
+    const uploadInput = document.getElementById('uploadInput');
+    const galleryGrid = document.getElementById('galleryGrid');
+    const MAX_PHOTOS = 5;
+
+    async function getItems() {
+      const res = await listAll(ref(storage, 'gallery'));
+      return res.items;
+    }
+
+    async function renderGallery() {
+      galleryGrid.innerHTML = '';
+      const items = await getItems();
+      for (const item of items) {
+        const url = await getDownloadURL(item);
+        const card = document.createElement('div');
+        card.className = 'relative group';
+        card.innerHTML = `
+          <img src="${url}" class="h-60 w-full object-cover rounded-xl" />
+          <button class="absolute top-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100">Hapus</button>
+        `;
+        card.querySelector('button').onclick = async () => {
+          await deleteObject(item);
+          renderGallery();
+        };
+        galleryGrid.appendChild(card);
+      }
+    }
+
+    uploadInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files);
+      const items = await getItems();
+      if (items.length + files.length > MAX_PHOTOS) {
+        alert(`Maksimal ${MAX_PHOTOS} foto.`);
+        uploadInput.value = '';
+        return;
+      }
+
+      for (const file of files) {
+        // tampilkan langsung (preview)
+        const tempUrl = URL.createObjectURL(file);
+        const temp = document.createElement('div');
+        temp.className = 'relative opacity-70';
+        temp.innerHTML = `<img src="${tempUrl}" class="h-60 w-full object-cover rounded-xl" />`;
+        galleryGrid.appendChild(temp);
+
+        await uploadBytes(ref(storage, `gallery/${Date.now()}_${file.name}`), file);
+        URL.revokeObjectURL(tempUrl);
+      }
+      uploadInput.value = '';
+      renderGallery();
+    });
+
+    renderGallery();
+  </script>
+
+  <!-- Favorites -->
+  <section id="favorites" class="max-w-6xl mx-auto px-6 py-20">
+    <h2 class="text-3xl font-semibold mb-10">Hal-Hal Favorit Kita</h2>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm">
+        <h3 class="font-medium mb-2">🍜 Makanan</h3>
+        <p class="text-sm text-gray-600">Mie favorit, kopi sore, dan cemilan tengah malam.</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow-sm">
+        <h3 class="font-medium mb-2">🎶 Musik</h3>
+        <p class="text-sm text-gray-600">Lagu-lagu yang selalu terasa berbeda saat didengar bersama.</p>
+      </div>
+      <div class="bg-white p-6 rounded-xl shadow-sm">
+        <h3 class="font-medium mb-2">📍 Tempat</h3>
+        <p class="text-sm text-gray-600">Sudut kota, kafe kecil, dan tempat pulang.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bucket List -->
+  <section id="bucket" class="bg-white py-20">
+    <div class="max-w-5xl mx-auto px-6">
+      <h2 class="text-3xl font-semibold mb-6">Bucket List Kita</h2>
+      <ul class="space-y-4 text-gray-700">
+        <li>☑️ Traveling berdua ke tempat impian</li>
+        <li>☑️ Mengabadikan lebih banyak momen sederhana</li>
+        <li>☑️ Bertumbuh dan saling mendukung mimpi masing-masing</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="text-center py-10 text-sm text-gray-500">
+    Dibuat dengan rasa sayang 🤍
+  </footer>
+
+</body>
+</html>
